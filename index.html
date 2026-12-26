@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M-Pesquisas</title>
+<style>
+*{box-sizing:border-box;font-family:Arial;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#f4f6f5;padding-bottom:80px}
+header{background:#007a3d;color:white;padding:18px 14px}
+.logo{font-size:30px;font-weight:900}.logo span{color:#ffdf00}
+input,select,textarea{width:100%;padding:13px;margin:6px 0;border:1px solid #ddd;border-radius:12px;font-size:16px}
+button{background:#007a3d;color:white;border:0;padding:14px;border-radius:12px;width:100%;font-weight:bold;font-size:16px;transition:.2s}
+button:active{transform:scale(.96);opacity:.85}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:12px}
+.cats button{width:auto;white-space:nowrap;background:white;color:#007a3d;border:2px solid #007a3d;padding:10px 18px}
+.cats button.ativo{background:#007a3d;color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 12px}
+.card{background:white;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.1);animation:aparecer .3s}
+@keyframes aparecer{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card img{width:100%;height:130px;object-fit:cover}
+.info{padding:10px}.preco{color:#007a3d;font-weight:900;font-size:18px}
+.local{color:#777;font-size:13px}
+.box{background:white;margin:12px;padding:16px;border-radius:16px}
+.tela{display:none}.tela.ativa{display:block;animation:aparecer .25s}
+.menu{position:fixed;bottom:0;left:0;right:0;background:white;display:flex;border-top:1px solid #eee;z-index:10}
+.menu button{background:white;color:#666;border-radius:0;font-size:13px;padding:12px 0}
+.menu button.ativo{color:#007a3d;background:#e6f4ec}
+.link{color:#007a3d;text-align:center;font-weight:bold;padding:14px}
+#preview{width:100%;height:180px;object-fit:cover;border-radius:12px;display:none}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">M-<span>Pesquisas</span></div>
+<p>Produtos e empregos perto de ti</p>
+<input id="pesquisa" placeholder="O que procuras?">
+<button onclick="pesquisar()">🔎 PESQUISAR</button>
+</header>
+
+<div id="tela-inicio" class="tela ativa">
+<div class="cats">
+<button class="ativo" onclick="filtrar('Todos',this)">Todos</button>
+<button onclick="filtrar('Emprego',this)">💼 Emprego</button>
+<button onclick="filtrar('Sapatos',this)">👟 Sapatos</button>
+<button onclick="filtrar('Telefone',this)">📱 Telefone</button>
+<button onclick="filtrar('Roupa',this)">👕 Roupa</button>
+<button onclick="filtrar('Casa',this)">🏠 Casa</button>
+</div>
+<div class="grid" id="lista"></div>
+</div>
+
+<div id="tela-chat" class="tela">
+<div class="box"><h2>💬 Chat</h2>
+<div id="mensagens" style="height:300px;overflow:auto;background:#f7f7f7;padding:10px;border-radius:12px"></div>
+<input id="msg" placeholder="Escreve aqui...">
+<button onclick="enviarMsg()">Enviar</button></div>
+</div>
+
+<div id="tela-conta" class="tela">
+<div class="box" id="authBox">
+<h2 id="authTitulo">👤 Entrar</h2>
+<div id="campoNome" style="display:none">
+<input id="nomeInput" placeholder="O teu nome">
+<input id="numeroInput" placeholder="Teu número">
+</div>
+<input id="emailInput" placeholder="O teu email">
+<input id="senhaInput" type="password" placeholder="A tua senha">
+<button id="btnAuth" onclick="autenticar()">ENTRAR</button>
+<div class="link" id="trocarAuth" onclick="trocarModo()">Não tens conta? Criar Conta</div>
+</div>
+
+<div class="box" id="perfilBox" style="display:none">
+<h2 id="perfilNome"></h2>
+<p id="perfilInfo"></p>
+<button onclick="sair()" style="background:#555">Sair</button>
+</div>
+
+<div class="box" id="publicarBox" style="display:none">
+<h2>➕ Publicar</h2>
+<input type="file" accept="image/*" onchange="verFoto(event)">
+<img id="preview">
+<input id="tituloInput" placeholder="Título">
+<select id="categoriaInput">
+<option>Emprego</option><option>Sapatos</option><option>Telefone</option>
+<option>Roupa</option><option>Casa</option><option>Carro</option>
+</select>
+<input id="precoInput" placeholder="Valor: Ex 1500 MT">
+<textarea id="descInput" placeholder="Descrição"></textarea>
+<select id="provinciaInput">
+<option>Niassa</option><option>Nampula</option><option>Zambézia</option>
+<option>Maputo Cidade</option><option>Sofala</option><option>Tete</option>
+<option>Cabo Delgado</option><option>Manica</option><option>Inhambane</option><option>Gaza</option>
+</select>
+<input id="cidadeInput" placeholder="Cidade / Bairro">
+<button onclick="publicar()">PUBLICAR</button>
+</div>
+</div>
+
+<div class="menu">
+<button id="menu-inicio" class="ativo" onclick="mostrar('inicio')">🏠<br>Início</button>
+<button id="menu-chat" onclick="mostrar('chat')">💬<br>Chat</button>
+<button id="menu-conta" onclick="mostrar('conta')">👤<br>Conta</button>
+</div>
+
+<script>
+var EMAIL_ADM="snem53344@gmail.com";
+var modo="entrar";
+var utilizador=null;
+var fotoAtual="";
+var catAtual="Todos";
+var anuncios=[
+{titulo:"Sapatos Novos",cat:"Sapatos",preco:"1.500 MT",cidade:"Nampula",prov:"Nampula",desc:"Exemplo",foto:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600"},
+{titulo:"Vaga de Vendedor",cat:"Emprego",preco:"12.000 MT",cidade:"Lichinga",prov:"Niassa",desc:"Exemplo",foto:"https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=600"}
+];
+try{
+ var guardados=JSON.parse(localStorage.getItem("mp6")||"[]");
+ if(guardados.length>0) anuncios=guardados;
+}catch(e){}
+
+function mostrar(nome){
+ document.getElementById("tela-inicio").classList.remove("ativa");
+ document.getElementById("tela-chat").classList.remove("ativa");
+ document.getElementById("tela-conta").classList.remove("ativa");
+ document.getElementById("tela-"+nome).classList.add("ativa");
+ document.getElementById("menu-inicio").classList.remove("ativo");
+ document.getElementById("menu-chat").classList.remove("ativo");
+ document.getElementById("menu-conta").classList.remove("ativo");
+ document.getElementById("menu-"+nome).classList.add("ativo");
+}
+function filtrar(cat,btn){
+ catAtual=cat;
+ var botoes=document.querySelectorAll(".cats button");
+ for(var i=0;i<botoes.length;i++) botoes[i].classList.remove("ativo");
+ btn.classList.add("ativo");
+ desenhar();
+}
+function desenhar(){
+ var q=document.getElementById("pesquisa").value.toLowerCase();
+ var html="";
+ for(var i=0;i<anuncios.length;i++){
+  var a=anuncios[i];
+  if(catAtual!="Todos" && a.cat!=catAtual) continue;
+  if(q && (a.titulo+" "+a.cat+" "+a.cidade).toLowerCase().indexOf(q)==-1) continue;
+  var textoBtn=a.cat=="Emprego"?"CANDIDATAR-SE":"ADQUIRIR";
+  var msg=encodeURIComponent("Olá, vim do M-Pesquisas. Quero: "+a.titulo+" - "+a.preco);
+  html+='<div class="card"><img src="'+a.foto+'"><div class="info">';
+  html+='<b>'+a.titulo+'</b><div class="preco">'+a.preco+'</div>';
+  html+='<div class="local">📍 '+a.cidade+', '+a.prov+'</div><p>'+a.desc+'</p>';
+  html+='<a href="https://wa.me/258877405677?text='+msg+'"><button>'+textoBtn+'</button></a>';
+  if(utilizador && utilizador.email==EMAIL_ADM){
+   html+='<button style="background:red;margin-top:6px" onclick="apagar('+i+')">Apagar</button>';
+  }
+  html+='</div></div>';
+ }
+ if(html=="") html="<p style='padding:20px'>Nada encontrado nesta categoria.</p>";
+ document.getElementById("lista").innerHTML=html;
+}
+function pesquisar(){ desenhar(); }
+function trocarModo(){
+ if(modo=="entrar"){
+  modo="criar";
+  document.getElementById("authTitulo").innerHTML="👤 Criar Conta";
+  document.getElementById("campoNome").style.display="block";
+  document.getElementById("btnAuth").innerHTML="CRIAR CONTA";
+  document.getElementById("trocarAuth").innerHTML="Já tens conta? Entrar";
+ }else{
+  modo="entrar";
+  document.getElementById("authTitulo").innerHTML="👤 Entrar";
+  document.getElementById("campoNome").style.display="none";
+  document.getElementById("btnAuth").innerHTML="ENTRAR";
+  document.getElementById("trocarAuth").innerHTML="Não tens conta? Criar Conta";
+ }
+}
+function autenticar(){
+ var email=document.getElementById("emailInput").value.trim().toLowerCase();
+ var senha=document.getElementById("senhaInput").value.trim();
+ if(!email||!senha){alert("Coloca email e senha");return;}
+ if(modo=="criar"){
+  var nome=document.getElementById("nomeInput").value.trim();
+  if(!nome){alert("Coloca o teu nome");return;}
+  utilizador={nome:nome,email:email,id:"MP"+Math.floor(Math.random()*90000+10000)};
+ }else{
+  if(email==EMAIL_ADM){
+   if(senha!="1234"){alert("Senha errada");return;}
+   utilizador={nome:"Administrador",email:email,id:"ADM001"};
+  }else{
+   utilizador={nome:email.split("@")[0],email:email,id:"MP"+Math.floor(Math.random()*90000+10000)};
+  }
+ }
+ document.getElementById("authBox").style.display="none";
+ document.getElementById("perfilBox").style.display="block";
+ document.getElementById("perfilNome").innerHTML="Olá, "+utilizador.nome;
+ document.getElementById("perfilInfo").innerHTML="ID: "+utilizador.id+"<br>"+utilizador.email;
+ if(utilizador.email==EMAIL_ADM){
+  document.getElementById("publicarBox").style.display="block";
+ }
+ alert("Bem-vindo "+utilizador.nome);
+ desenhar();
+}
+function sair(){
+ utilizador=null;
+ document.getElementById("authBox").style.display="block";
+ document.getElementById("perfilBox").style.display="none";
+ document.getElementById("publicarBox").style.display="none";
+ desenhar();
+}
+function verFoto(event){
+ var reader=new FileReader();
+ reader.onload=function(){
+  fotoAtual=reader.result;
+  var img=document.getElementById("preview");
+  img.src=fotoAtual; img.style.display="block";
+ };
+ reader.readAsDataURL(event.target.files[0]);
+}
+function publicar(){
+ var titulo=document.getElementById("tituloInput").value;
+ var preco=document.getElementById("precoInput").value;
+ if(!titulo||!preco){alert("Coloca título e valor");return;}
+ anuncios.unshift({
+  titulo:titulo,
+  cat:document.getElementById("categoriaInput").value,
+  preco:preco,
+  desc:document.getElementById("descInput").value,
+  prov:document.getElementById("provinciaInput").value,
+  cidade:document.getElementById("cidadeInput").value,
+  foto:fotoAtual||"https://via.placeholder.com/600x400?text=M-Pesquisas"
+ });
+ try{localStorage.setItem("mp6",JSON.stringify(anuncios));}catch(e){}
+ alert("Publicado!");
+ mostrar("inicio");
+ desenhar();
+}
+function apagar(i){
+ anuncios.splice(i,1);
+ try{localStorage.setItem("mp6",JSON.stringify(anuncios));}catch(e){}
+ desenhar();
+}
+function enviarMsg(){
+ var m=document.getElementById("msg").value;
+ if(!m) return;
+ var nome=utilizador?utilizador.nome:"Visitante";
+ document.getElementById("mensagens").innerHTML+="<p><b>"+nome+":</b> "+m+"</p>";
+ document.getElementById("msg").value="";
+}
+document.getElementById("mensagens").innerHTML="<p><b>M-Pesquisas:</b> Bem-vindos!</p>";
+desenhar();
+</script>
+</body>
+</html>
